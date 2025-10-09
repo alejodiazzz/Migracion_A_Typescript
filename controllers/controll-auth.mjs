@@ -35,6 +35,10 @@ export const register = async (req, res) => {
 // Iniciar sesión
 export const login = async (req, res) => {
   const { email, contrasena } = req.body;
+  if (!email || !contrasena) {
+    console.log('[AUTH] Error: Faltan email o contraseña en la solicitud.', { email, contrasena });
+    return res.status(400).json({ message: 'Faltan email o contraseña' });
+}
   console.log('\n[AUTH] Intento de login recibido para:', email);
 
   try {
