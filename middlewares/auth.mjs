@@ -1,14 +1,20 @@
-
 import jwt from 'jsonwebtoken';
 import 'dotenv/config';
 
 export const protegerRuta = (req, res, next) => {
-  // Obtener el token del header
-  const token = req.header('x-auth-token');
+  // Obtener el token del header Authorization
+  const authHeader = req.header('Authorization');
 
-  // Verificar si no hay token
-  if (!token) {
+  // Verificar si no hay header
+  if (!authHeader) {
     return res.status(401).json({ message: 'No hay token, permiso no válido' });
+  }
+
+  // El formato esperado es: "Bearer <token>"
+  const token = authHeader.split(' ')[1];
+
+  if (!token) {
+    return res.status(401).json({ message: 'Formato de token incorrecto' });
   }
 
   // Validar el token

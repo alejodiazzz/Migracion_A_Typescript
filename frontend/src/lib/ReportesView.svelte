@@ -1,16 +1,17 @@
 <script>
   import { onMount } from 'svelte';
+  import { fade } from 'svelte/transition';
 
   let reportData = [];
   let error = null;
+  let isLoading = false;
 
   onMount(async () => {
+    isLoading = true;
     try {
-      // NOTA: Se necesita un token de autenticación para esta solicitud.
-      // Asumiremos que el token se almacena en localStorage.
       const token = localStorage.getItem('token');
       if (!token) {
-        throw new Error('No se encontró el token de autenticación.');
+        throw new Error('No se encontró el token de autenticación. Por favor, inicia sesión.');
       }
 
       const res = await fetch('/api/reportes/ventas', {
@@ -28,19 +29,24 @@
       reportData = data.data;
     } catch (err) {
       error = err.message;
+      console.error('Error al cargar reportes:', err);
+    } finally {
+      isLoading = false;
     }
   });
 </script>
 
-<div class="container mt-4">
+<div class="reportes-view" transition:fade>
   <h2>Reporte de Ventas por Día</h2>
 
-  {#if error}
-    <div class="alert alert-danger">{error}</div>
+  {#if isLoading}
+    <p>Cargando reportes...</p>
+  {:else if error}
+    <div class="error">{error}</div>
   {:else if reportData.length === 0}
     <p>No hay datos de ventas para mostrar.</p>
   {:else}
-    <table class="table table-striped">
+    <table class="reportes-table">
       <thead>
         <tr>
           <th>Fecha</th>
@@ -60,3 +66,46 @@
     </table>
   {/if}
 </div>
+
+<style>
+  .reportes-view {
+    padding: 1.5rem;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  h2 {
+    color: #3d3d3d;
+    font-size: 2rem;
+    margin-bottom: 1.5rem;
+    text-align: center;
+  }
+
+  .reportes-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  }
+
+  th, td {
+    padding: 1rem;
+    text-align: left;
+    border-bottom: 1px solid #eee;
+  }
+
+  th {
+    background: #f8f9fa;
+    color: #c75f00;
+  }
+
+  .error {
+    color: #d9534f;
+    background-color: #f8d7da;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+    text-align: center;
+  }
+</style>

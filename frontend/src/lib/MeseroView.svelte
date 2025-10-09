@@ -1,61 +1,117 @@
 <script>
-  import Factura from './Factura.svelte';
-  import { onMount, createEventDispatcher } from 'svelte';
+  import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
 
-  const dispatch = createEventDispatcher();
-  let productos = [];
   let carrito = [];
+  let productos = [];
   let error = null;
-  let mostrarFactura = false;
   let datosFactura = null;
+  let mostrarFactura = false;
+  let user = null;
 
+  // Cargar productos y usuario al montar
   onMount(async () => {
     try {
+      const token = localStorage.getItem('token');
+      if (token) {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        user = payload.usuario;
+        console.log('Usuario cargado:', user);
+      } else {
+        console.warn('⚠️ No hay token en localStorage');
+      }
+
       const response = await fetch('/api/productos');
-      if (!response.ok) throw new Error('No se pudo cargar el menú');
+      if (!response.ok) throw new Error('Error al cargar productos');
       productos = await response.json();
+      console.log('Productos cargados:', productos);
     } catch (err) {
       error = err.message;
+      console.error('Error al cargar datos:', err);
     }
   });
 
+  // Calcular total del carrito
+  function calcularTotal() {
+    return carrito
+      .reduce((total, item) => total + item.producto.precio * item.cantidad, 0)
+      .toFixed(2);
+  }
+
+  // Agregar producto al carrito
   function agregarAlCarrito(producto) {
-    const existente = carrito.find(item => item.producto._id === producto._id);
-    if (existente) {
-      existente.cantidad++;
+    const itemExistente = carrito.find((item) => item.producto._id === producto._id);
+    if (itemExistente) {
+      itemExistente.cantidad += 1;
     } else {
       carrito = [...carrito, { producto, cantidad: 1 }];
     }
+    error = null;
   }
 
-  function eliminarDelCarrito(idProducto) {
-    carrito = carrito.filter(item => item.producto._id !== idProducto);
-  }
-
-  function calcularTotal() {
-    return carrito.reduce((total, item) => total + item.producto.precio * item.cantidad, 0);
-  }
-
+  // Confirmar pedido
   async function confirmarPedido() {
     if (carrito.length === 0) {
       error = 'El carrito está vacío';
       return;
     }
-    const mesaId = prompt('Ingrese el ID de la mesa (ej. 1, 2, 3):');
-    if (!mesaId) return;
 
+    const numeroMesaInput = prompt('Ingrese el número de la mesa (ej. 1, 2, 3):');
+    if (!numeroMesaInput || isNaN(numeroMesaInput)) {
+      error = 'Número de mesa inválido';
+      return;
+    }
+
+    const numeroMesa = parseInt(numeroMesaInput);
     try {
+      // 1. Buscar la mesa por número
+      const responseMesa = await fetch(`/api/mesas?numero=${numeroMesa}`);
+      if (!responseMesa.ok) {
+        throw new Error('Error al buscar la mesa');
+      }
+
+      const mesas = await responseMesa.json();
+      if (mesas.length === 0) {
+        error = `Mesa ${numeroMesa} no encontrada`;
+        return;
+      }
+
+      const mesa = mesas[0];
+      if (mesa.estado !== 'Libre') {
+        error = `La mesa ${numeroMesa} ya está ${mesa.estado.toLowerCase()}`;
+        return;
+      }
+
+      // 2. Obtener y validar el token
+      const token = localStorage.getItem('token');
+      console.log('Token usado para crear pedido:', token);
+      if (!token) {
+        error = 'No estás autenticado o el token no existe';
+        return;
+      }
+
+      // 3. Crear el pedido
       const response = await fetch('/api/pedidos', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}` // 🔥 Token correcto
+        },
         body: JSON.stringify({
-          mesa: mesaId,
-          productos: carrito.map(item => ({ producto: item.producto._id, cantidad: item.cantidad })),
-          total: calcularTotal()
+          mesaId: mesa._id, // 🔥 Corregido: el backend espera "mesaId"
+          productos: carrito.map(item => ({
+            productoId: item.producto._id,
+            cantidad: item.cantidad
+          }))
         })
       });
-      if (!response.ok) throw new Error('Error al confirmar el pedido');
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || 'Error al confirmar el pedido');
+      }
+
+      // 4. Generar factura
       datosFactura = {
         numero: 'F-' + Math.floor(Math.random() * 1000).toString().padStart(3, '0'),
         fecha: new Date().toLocaleDateString(),
@@ -67,153 +123,194 @@
         })),
         total: calcularTotal()
       };
+
       mostrarFactura = true;
       carrito = [];
+      error = null;
+      console.log('✅ Pedido creado correctamente:', data);
+
     } catch (err) {
       error = err.message;
+      console.error('Error al crear pedido:', err);
     }
+  }
+
+  // Cerrar factura
+  function cerrarFactura() {
+    mostrarFactura = false;
   }
 </script>
 
 <div class="mesero-view" transition:fade>
-  <div class="menu-panel">
-    <h1>Menú</h1>
-    {#if error}
-      <p class="error" transition:fade>{error}</p>
-    {:else if productos.length === 0}
-      <p>Cargando menú...</p>
-    {:else}
-      <div class="menu-grid">
-        {#each productos as producto}
-          <div class="card" on:click={() => agregarAlCarrito(producto)}>
-            <h2>{producto.nombre}</h2>
-            <p class="precio">${producto.precio}</p>
-          </div>
-        {/each}
-      </div>
-    {/if}
+  <h1>Bienvenido, {user?.nombre || 'Mesero'}</h1>
+  {#if error}
+    <p class="error" transition:fade>{error}</p>
+  {/if}
+
+  <div class="productos-grid">
+    {#each productos as producto}
+      <button class="producto-card" on:click={() => agregarAlCarrito(producto)}>
+        <h2>{producto.nombre}</h2>
+        <p>${producto.precio}</p>
+      </button>
+    {/each}
   </div>
 
-  <div class="carrito-panel">
-    <h1>Pedido</h1>
-    {#if carrito.length === 0}
-      <p>El carrito está vacío</p>
-    {:else}
-      <ul class="carrito-list">
+  {#if carrito.length > 0}
+    <div class="carrito">
+      <h2>Carrito</h2>
+      <ul>
         {#each carrito as item}
           <li>
-            <span>{item.producto.nombre} (x{item.cantidad})</span>
-            <span>${(item.producto.precio * item.cantidad).toFixed(2)}</span>
-            <button class="btn-remove" on:click={() => eliminarDelCarrito(item.producto._id)}>Eliminar</button>
+            {item.producto.nombre} x {item.cantidad} = ${(item.producto.precio * item.cantidad).toFixed(2)}
           </li>
         {/each}
       </ul>
-      <div class="total">
-        <strong>Total: ${calcularTotal().toFixed(2)}</strong>
-      </div>
-      <button class="btn-confirm" on:click={confirmarPedido}>Confirmar Pedido</button>
-    {/if}
-  </div>
-</div>
+      <p><strong>Total: ${calcularTotal()}</strong></p>
+      <button class="confirmar-btn" on:click={confirmarPedido}>Confirmar Pedido</button>
+    </div>
+  {/if}
 
-{#if mostrarFactura && datosFactura}
-  <Factura factura={datosFactura} on:close={() => (mostrarFactura = false)} />
-{/if}
+  {#if mostrarFactura}
+    <div class="factura-modal" transition:fade>
+      <div class="factura-content">
+        <h2>Factura #{datosFactura.numero}</h2>
+        <p>Fecha: {datosFactura.fecha}</p>
+        <p>Cliente: {datosFactura.cliente}</p>
+        <ul>
+          {#each datosFactura.productos as item}
+            <li>{item.nombre} x {item.cantidad} = ${(item.cantidad * item.precio).toFixed(2)}</li>
+          {/each}
+        </ul>
+        <p><strong>Total: ${datosFactura.total}</strong></p>
+        <button class="cerrar-btn" on:click={cerrarFactura}>Cerrar</button>
+      </div>
+    </div>
+  {/if}
+</div>
 
 <style>
   .mesero-view {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    height: 100vh;
-    gap: 1rem;
-    padding: 1rem;
-    box-sizing: border-box;
+    padding: 1.5rem;
+    max-width: 900px;
+    margin: 0 auto;
+    text-align: center;
   }
-  .menu-panel, .carrito-panel {
+
+  h1 {
+    color: #3d3d3d;
+    font-size: 2.5rem;
+    margin-bottom: 2rem;
+  }
+
+  .productos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .producto-card {
     background: #fff;
     border-radius: 8px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    padding: 1.5rem;
-    overflow-y: auto;
-  }
-  h1 {
-    text-align: center;
-    margin-top: 0;
-    margin-bottom: 1.5rem;
-    color: #3d3d3d;
-  }
-  .menu-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 1rem;
-  }
-  .card {
-    background: #f9f9f9;
-    border-radius: 8px;
-    padding: 1rem;
-    cursor: pointer;
-    transition: background-color 0.2s, box-shadow 0.2s;
-    border-left: 4px solid #c75f00;
-  }
-  .card:hover {
-    background-color: #f0f0f0;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    padding: 1rem;
+    text-align: center;
+    transition: transform 0.2s;
+    cursor: pointer;
   }
+
+  .producto-card:hover {
+    transform: translateY(-5px);
+  }
+
   h2 {
-    font-size: 1.1rem;
+    font-size: 1.2rem;
     margin: 0 0 0.5rem 0;
+    color: #c75f00;
   }
-  .precio {
+
+  p {
     font-size: 1rem;
-    font-weight: bold;
-    text-align: right;
+    color: #333;
   }
-  .carrito-list {
+
+  .carrito {
+    margin-top: 2rem;
+    background: #fff;
+    padding: 1rem;
+    border-radius: 8px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    text-align: left;
+  }
+
+  ul {
     list-style: none;
     padding: 0;
-    margin: 0;
+    margin: 0.5rem 0;
   }
-  .carrito-list li {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.75rem 0;
-    border-bottom: 1px solid #eee;
+
+  li {
+    margin-bottom: 0.5rem;
   }
-  .btn-remove {
-    background: none;
+
+  .confirmar-btn {
+    background: #5cb85c;
+    color: #fff;
     border: none;
-    color: #d9534f;
-    cursor: pointer;
-    font-size: 0.9rem;
-  }
-  .total {
-    margin-top: 1.5rem;
-    text-align: right;
-    font-size: 1.2rem;
-  }
-  .btn-confirm {
-    width: 100%;
-    padding: 0.75rem;
-    background-color: #5cb85c;
-    color: white;
-    border: none;
+    padding: 0.5rem 1rem;
     border-radius: 4px;
     cursor: pointer;
     font-size: 1rem;
-    margin-top: 1.5rem;
-    transition: background-color 0.2s;
+    margin-top: 1rem;
   }
-  .btn-confirm:hover {
-    background-color: #4cae4c;
+
+  .confirmar-btn:hover {
+    background: #4cae4c;
   }
+
+  .factura-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+  }
+
+  .factura-content {
+    background: #fff;
+    padding: 2rem;
+    border-radius: 8px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+    width: 90%;
+    max-width: 400px;
+    text-align: left;
+  }
+
+  .cerrar-btn {
+    background: #c75f00;
+    color: #fff;
+    border: none;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 1rem;
+    margin-top: 1rem;
+  }
+
+  .cerrar-btn:hover {
+    background: #a54e00;
+  }
+
   .error {
     color: #d9534f;
-    text-align: center;
-  }
-  @media (max-width: 768px) {
-    .mesero-view {
-      grid-template-columns: 1fr;
-    }
+    background-color: #f8d7da;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
   }
 </style>
