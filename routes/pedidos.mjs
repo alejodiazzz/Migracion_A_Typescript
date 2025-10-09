@@ -5,7 +5,8 @@ import {
   obtenerPedidos,
   obtenerPedidoPorId,
   actualizarEstadoPedido,
-  obtenerPedidosPublico
+  obtenerPedidosPublico,
+  obtenerPedidoPorMesa
 } from '../controllers/controll-pedidos.mjs';
 import { protegerRuta, autorizarRol } from '../middlewares/auth.mjs';
 
@@ -13,6 +14,9 @@ const router = Router();
 
 // Ruta pública para la vista de invitados
 router.get('/public', obtenerPedidosPublico);
+
+// Nueva ruta pública para obtener el pedido de una mesa
+router.get('/mesa/:mesaId', obtenerPedidoPorMesa);
 
 // Todas las rutas de pedidos requieren autenticación
 router.use(protegerRuta);

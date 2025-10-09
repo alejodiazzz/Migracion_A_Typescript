@@ -1,10 +1,25 @@
 <script>
   import { onMount } from 'svelte';
+  import Login from './lib/Login.svelte';
+  import Mesas from './lib/Mesas.svelte';
+  import MeseroView from './lib/MeseroView.svelte';
+  import CocineroView from './lib/CocineroView.svelte';
+  import AdminView from './lib/AdminView.svelte';
+
+  let user = null;
+  let currentView = 'mesas'; // 'mesas' o 'menu' para el guest
 
   let productos = [];
   let error = null;
 
-  onMount(async () => {
+  function handleLoginSuccess(event) {
+    user = event.detail.user;
+    if (user.role === 'guest') {
+      loadMenu();
+    }
+  }
+
+  async function loadMenu() {
     try {
       const response = await fetch('/api/productos');
       if (!response.ok) {
@@ -14,28 +29,52 @@
     } catch (err) {
       error = err.message;
     }
-  });
+  }
 </script>
 
-<main>
-  <h1>Menú de la Cafetería</h1>
+{#if !user}
+  <Login on:loginSuccess={handleLoginSuccess} />
+{:else if user.role === 'guest'}
+  <div class="guest-view">
+    <nav class="tabs">
+      <button on:click={() => currentView = 'mesas'} class:active={currentView === 'mesas'}>
+        Mesas
+      </button>
+      <button on:click={() => currentView = 'menu'} class:active={currentView === 'menu'}>
+        Menú
+      </button>
+    </nav>
 
-  {#if error}
-    <p class="error">{error}</p>
-  {:else if productos.length === 0}
-    <p>Cargando menú...</p>
-  {:else}
-    <div class="menu-grid">
-      {#each productos as producto}
-        <div class="card">
-          <h2>{producto.nombre}</h2>
-          <p>{producto.descripcion || 'Sin descripción'}</p>
-          <p class="precio">${producto.precio}</p>
-        </div>
-      {/each}
-    </div>
-  {/if}
-</main>
+    {#if currentView === 'mesas'}
+      <Mesas />
+    {:else}
+      <main>
+        <h1>Menú de la Cafetería</h1>
+        {#if error}
+          <p class="error">{error}</p>
+        {:else if productos.length === 0}
+          <p>Cargando menú...</p>
+        {:else}
+          <div class="menu-grid">
+            {#each productos as producto}
+              <div class="card">
+                <h2>{producto.nombre}</h2>
+                <p>{producto.descripcion || 'Sin descripción'}</p>
+                <p class="precio">${producto.precio}</p>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </main>
+    {/if}
+  </div>
+{:else if user.role === 'mesero'}
+  <MeseroView />
+{:else if user.role === 'cocinero'}
+  <CocineroView />
+{:else if user.role === 'admin'}
+  <AdminView />
+{/if}
 
 <style>
   :global(body) {
@@ -43,6 +82,31 @@
       Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
     background-color: #f4f4f9;
     color: #333;
+    margin: 0;
+  }
+
+  .tabs {
+    background-color: #fff;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    display: flex;
+    justify-content: center;
+    padding: 0.5rem;
+  }
+
+  .tabs button {
+    background: none;
+    border: none;
+    padding: 1rem 1.5rem;
+    font-size: 1rem;
+    cursor: pointer;
+    color: #555;
+    border-bottom: 2px solid transparent;
+    transition: color 0.2s, border-bottom-color 0.2s;
+  }
+
+  .tabs button.active {
+    color: #c75f00;
+    border-bottom-color: #c75f00;
   }
 
   main {

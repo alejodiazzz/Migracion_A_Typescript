@@ -35,20 +35,24 @@ export const register = async (req, res) => {
 // Iniciar sesión
 export const login = async (req, res) => {
   const { email, contrasena } = req.body;
+  console.log('\n[AUTH] Intento de login recibido para:', email);
 
   try {
     // Verificar si el usuario existe
     const usuario = await Usuario.findOne({ email });
     if (!usuario) {
+      console.log('[AUTH] Error: Usuario no encontrado.');
       return res.status(400).json({ message: 'Credenciales inválidas' });
     }
 
     // Comparar contraseñas
     const esMatch = await bcrypt.compare(contrasena, usuario.contrasena);
     if (!esMatch) {
+      console.log('[AUTH] Error: Contraseña no coincide.');
       return res.status(400).json({ message: 'Credenciales inválidas' });
     }
 
+    console.log('[AUTH] Éxito: Usuario y contraseña correctos. Creando token...');
     // Crear y firmar el JWT
     const payload = {
       usuario: {
@@ -68,6 +72,7 @@ export const login = async (req, res) => {
     );
 
   } catch (error) {
+    console.log('[AUTH] Error: Ha ocurrido una excepción en el servidor.', error);
     res.status(500).json({ message: 'Error en el servidor', error: error.message });
   }
 };

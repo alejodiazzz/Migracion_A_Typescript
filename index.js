@@ -14,6 +14,7 @@ import authRoutes from './routes/auth.mjs';
 import mesasRoutes from './routes/mesas.mjs';
 import productosRoutes from './routes/productos.mjs';
 import pedidosRoutes from './routes/pedidos.mjs';
+import reportesRoutes from './routes/reportes.mjs';
 
 app.get('/', (req, res) => {
   res.send('API de Cafetería funcionando!');
@@ -24,6 +25,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/mesas', mesasRoutes);
 app.use('/api/productos', productosRoutes);
 app.use('/api/pedidos', pedidosRoutes);
+app.use('/api/reportes', reportesRoutes);
 
 app.listen(PORT, () => {
   console.log(`Servidor corriendo en el puerto ${PORT}`);

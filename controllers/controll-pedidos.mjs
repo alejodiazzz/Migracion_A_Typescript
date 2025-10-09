@@ -118,3 +118,23 @@ export const obtenerPedidosPublico = async (req, res) => {
     res.status(500).json({ message: 'Error al obtener los pedidos para la vista pública', error: error.message });
   }
 };
+
+// Obtener el pedido activo de una mesa específica
+export const obtenerPedidoPorMesa = async (req, res) => {
+  try {
+    const { mesaId } = req.params;
+    const pedido = await Pedido.findOne({
+      mesa: mesaId,
+      estado: { $ne: 'Pagado' } // $ne stands for 'not equal'
+    }).select('estado productos.cantidad'); // Solo devolver el estado y la cantidad de productos
+
+    if (!pedido) {
+      // No es un error, simplemente no hay pedido activo para esa mesa
+      return res.status(200).json({ message: 'No hay pedido activo para esta mesa.' });
+    }
+
+    res.status(200).json(pedido);
+  } catch (error) {
+    res.status(500).json({ message: 'Error al obtener el pedido de la mesa', error: error.message });
+  }
+};
