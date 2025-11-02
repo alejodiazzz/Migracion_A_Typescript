@@ -1,11 +1,35 @@
-```svelte
-<script>
+<script lang="ts">
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
 
-  let pedidos = [];
-  let error = null;
-  let isLoading = false;
+  // Definir interfaces para tipado
+  interface ProductoPedido {
+    _id: string;
+    nombre: string;
+    precio: number;
+  }
+
+  interface PedidoItem {
+    producto: ProductoPedido;
+    cantidad: number;
+  }
+
+  interface MesaInfo {
+    _id: string;
+    numero: number;
+  }
+
+  interface Pedido {
+    _id: string;
+    mesa: MesaInfo;
+    productos: PedidoItem[];
+    total: number;
+    estado: string;
+  }
+
+  let pedidos: Pedido[] = [];
+  let error: string | null = null;
+  let isLoading: boolean = false;
 
   // Cargar pedidos en estado "En preparación" al montar el componente
   onMount(async () => {
@@ -13,7 +37,7 @@
   });
 
   // Función para cargar pedidos
-  async function loadPedidos() {
+  async function loadPedidos(): Promise<void> {
     isLoading = true;
     error = null;
     try {
@@ -29,15 +53,14 @@
       });
 
       if (!response.ok) {
-        const text = await response.text(); // Obtener texto para depurar
+        const text = await response.text();
         console.error('Respuesta del servidor (GET /api/pedidos):', text);
         throw new Error(`Error ${response.status}: ${text || 'Error al cargar los pedidos'}`);
       }
 
-      const data = await response.json();
-      // Filtrar pedidos en estado "En preparación"
+      const data: Pedido[] = await response.json();
       pedidos = data.filter(pedido => pedido.estado === 'En preparación');
-    } catch (err) {
+    } catch (err: any) {
       error = err.message;
       console.error('Error al cargar pedidos:', err);
     } finally {
@@ -46,7 +69,7 @@
   }
 
   // Cambiar estado del pedido a "Listo"
-  async function marcarComoListo(pedidoId) {
+  async function marcarComoListo(pedidoId: string): Promise<void> {
     try {
       const token = localStorage.getItem('token');
       if (!token) {
@@ -54,7 +77,7 @@
       }
 
       const response = await fetch(`/api/pedidos/${pedidoId}/estado`, {
-        method: 'PATCH', // Cambiado de PUT a PATCH para coincidir con el backend
+        method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
@@ -63,7 +86,7 @@
       });
 
       if (!response.ok) {
-        const text = await response.text(); // Obtener texto para depurar
+        const text = await response.text();
         console.error('Respuesta del servidor (PATCH /api/pedidos/:id/estado):', text);
         throw new Error(`Error ${response.status}: ${text || 'Error al actualizar el pedido'}`);
       }
@@ -71,9 +94,8 @@
       const data = await response.json();
       console.log('Estado actualizado:', data);
 
-      // Actualizar la lista de pedidos
       await loadPedidos();
-    } catch (err) {
+    } catch (err: any) {
       error = err.message;
       console.error('Error al marcar pedido como listo:', err);
     }

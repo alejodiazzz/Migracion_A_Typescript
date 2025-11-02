@@ -1,41 +1,49 @@
-<script>
+<script lang="ts">
   import { onMount } from 'svelte';
 
-  let productos = [];
-  let error = null;
-  let showForm = false;
-  let isEditing = false;
-  let currentProduct = { _id: null, nombre: '', precio: 0, categoria: '', stock: 0 };
+  interface Producto {
+    _id: string | null;
+    nombre: string;
+    precio: number;
+    categoria: string;
+    stock: number;
+  }
 
-  const token = localStorage.getItem('token');
+  let productos: Producto[] = [];
+  let error: string | null = null;
+  let showForm: boolean = false;
+  let isEditing: boolean = false;
+  let currentProduct: Producto = { _id: null, nombre: '', precio: 0, categoria: '', stock: 0 };
 
-  async function fetchProducts() {
+  const token: string | null = localStorage.getItem('token');
+
+  async function fetchProducts(): Promise<void> {
     try {
       const response = await fetch('/api/productos');
       if (!response.ok) throw new Error('No se pudo cargar la lista de productos');
       productos = await response.json();
-    } catch (err) {
+    } catch (err: any) {
       error = err.message;
     }
   }
 
-  function showAddForm() {
+  function showAddForm(): void {
     isEditing = false;
     currentProduct = { _id: null, nombre: '', precio: 0, categoria: '', stock: 0 };
     showForm = true;
   }
 
-  function showEditForm(product) {
+  function showEditForm(product: Producto): void {
     isEditing = true;
     currentProduct = { ...product };
     showForm = true;
   }
 
-  function cancelForm() {
+  function cancelForm(): void {
     showForm = false;
   }
 
-  async function handleSubmit() {
+  async function handleSubmit(): Promise<void> {
     error = null;
     const method = isEditing ? 'PUT' : 'POST';
     const url = isEditing ? `/api/productos/${currentProduct._id}` : '/api/productos';
@@ -57,12 +65,12 @@
 
       await fetchProducts(); // Recargar la lista
       showForm = false;
-    } catch (err) {
+    } catch (err: any) {
       error = err.message;
     }
   }
 
-  async function handleDelete(productId) {
+  async function handleDelete(productId: string): Promise<void> {
     if (!confirm('¿Estás seguro de que quieres eliminar este producto?')) return;
     error = null;
     try {
@@ -77,7 +85,7 @@
       }
 
       productos = productos.filter(p => p._id !== productId);
-    } catch (err) {
+    } catch (err: any) {
       error = err.message;
     }
   }
@@ -141,7 +149,7 @@
           <td>{producto.stock}</td>
           <td>
             <button class="btn btn-sm btn-secondary" on:click={() => showEditForm(producto)}>Editar</button>
-            <button class="btn btn-sm btn-danger" on:click={() => handleDelete(producto._id)}>Eliminar</button>
+            <button class="btn btn-sm btn-danger" on:click={() => handleDelete(producto._id as string)}>Eliminar</button>
           </td>
         </tr>
       {/each}

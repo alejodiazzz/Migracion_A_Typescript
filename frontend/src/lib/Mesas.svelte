@@ -1,11 +1,42 @@
-<script>
+<script lang="ts">
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
 
-  let mesas = [];
-  let error = null;
-  let selectedMesa = null;
-  let loadingPedido = false;
+  // Interfaces para tipar los datos
+  interface ProductoPedidoDetalle {
+    _id: string;
+    nombre: string;
+    precio: number;
+  }
+
+  interface PedidoItemDetalle {
+    producto: ProductoPedidoDetalle;
+    cantidad: number;
+  }
+
+  interface PedidoInfo {
+    _id?: string;
+    estado: string;
+    productos: PedidoItemDetalle[];
+    total: number;
+  }
+
+  interface Mesa {
+    _id: string;
+    numeroMesa: number;
+    estado: 'Libre' | 'Ocupada' | 'Reservada';
+    capacidad: number;
+    pedidoId?: string;
+  }
+
+  interface SelectedMesa extends Mesa {
+    pedido: PedidoInfo | null;
+  }
+
+  let mesas: Mesa[] = [];
+  let error: string | null = null;
+  let selectedMesa: SelectedMesa | null = null;
+  let loadingPedido: boolean = false;
 
   // Cargar las mesas al montar el componente
   onMount(async () => {
@@ -15,14 +46,14 @@
       if (!response.ok) throw new Error(`No se pudo cargar las mesas: ${response.status} - ${response.statusText}`);
       mesas = await response.json();
       console.log('Mesas cargadas:', mesas);
-    } catch (err) {
+    } catch (err: any) {
       error = err.message;
       console.error('Error al cargar mesas:', err);
     }
   });
 
   // Mostrar detalles del pedido de una mesa ocupada
-  async function showOrderDetails(mesa) {
+  async function showOrderDetails(mesa: Mesa): Promise<void> {
     if (mesa.estado !== 'Ocupada') return;
     selectedMesa = { ...mesa, pedido: null }; // Reiniciar pedido
     loadingPedido = true;
@@ -30,20 +61,24 @@
       console.log(`Cargando estado para mesa ${mesa.numeroMesa} desde /api/mesas/${mesa._id}/estado...`);
       const response = await fetch(`/api/mesas/${mesa._id}/estado`);
       if (!response.ok) throw new Error(`Error al consultar el estado: ${response.status} - ${response.statusText}`);
-      const data = await response.json();
-      selectedMesa.pedido = data.pedido;
-      console.log('Estado cargado:', selectedMesa.pedido);
-    } catch (err) {
+      const data: { pedido: PedidoInfo } = await response.json();
+      if (selectedMesa) {
+        selectedMesa.pedido = data.pedido;
+      }
+      console.log('Estado cargado:', selectedMesa?.pedido);
+    } catch (err: any) {
       error = `Error al cargar el estado: ${err.message}`;
       console.error('Error detallado:', err);
-      selectedMesa.pedido = { estado: 'Sin datos disponibles', productos: [], total: 0 };
+      if (selectedMesa) {
+        selectedMesa.pedido = { estado: 'Sin datos disponibles', productos: [], total: 0 };
+      }
     } finally {
       loadingPedido = false;
     }
   }
 
   // Cerrar el modal
-  function closeModal() {
+  function closeModal(): void {
     selectedMesa = null;
     error = null; // Limpiar error al cerrar
   }

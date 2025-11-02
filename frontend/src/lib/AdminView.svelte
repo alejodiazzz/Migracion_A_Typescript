@@ -1,8 +1,8 @@
-<script>
+<script lang="ts">
   import ReportesView from './ReportesView.svelte';
   import ProductManager from './ProductManager.svelte';
 
-  let currentView = 'productos'; // 'productos' o 'reportes'
+  let currentView: 'productos' | 'reportes' = 'productos'; // 'productos' o 'reportes'
 </script>
 
 <div class="admin-container">

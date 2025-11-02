@@ -1,20 +1,54 @@
-<script>
+<script lang="ts">
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
 
-  let carrito = [];
-  let productos = [];
-  let error = null;
-  let datosFactura = null;
-  let mostrarFactura = false;
-  let user = null;
+  // Interfaces para tipado
+  interface Producto {
+    _id: string;
+    nombre: string;
+    precio: number;
+    categoria: string;
+    stock: number;
+  }
+
+  interface CarritoItem {
+    producto: Producto;
+    cantidad: number;
+  }
+
+  interface User {
+    id: string;
+    rol: string;
+    nombre: string;
+  }
+
+  interface FacturaProducto {
+    nombre: string;
+    cantidad: number;
+    precio: number;
+  }
+
+  interface FacturaData {
+    numero: string;
+    fecha: string;
+    cliente: string;
+    productos: FacturaProducto[];
+    total: string;
+  }
+
+  let carrito: CarritoItem[] = [];
+  let productos: Producto[] = [];
+  let error: string | null = null;
+  let datosFactura: FacturaData | null = null;
+  let mostrarFactura: boolean = false;
+  let user: User | null = null;
 
   // Cargar productos y usuario al montar
   onMount(async () => {
     try {
       const token = localStorage.getItem('token');
       if (token) {
-        const payload = JSON.parse(atob(token.split('.')[1]));
+        const payload: { usuario: User } = JSON.parse(atob(token.split('.')[1]));
         user = payload.usuario;
         console.log('Usuario cargado:', user);
       } else {
@@ -25,21 +59,21 @@
       if (!response.ok) throw new Error('Error al cargar productos');
       productos = await response.json();
       console.log('Productos cargados:', productos);
-    } catch (err) {
+    } catch (err: any) {
       error = err.message;
       console.error('Error al cargar datos:', err);
     }
   });
 
   // Calcular total del carrito
-  function calcularTotal() {
+  function calcularTotal(): string {
     return carrito
       .reduce((total, item) => total + item.producto.precio * item.cantidad, 0)
       .toFixed(2);
   }
 
   // Agregar producto al carrito
-  function agregarAlCarrito(producto) {
+  function agregarAlCarrito(producto: Producto): void {
     const itemExistente = carrito.find((item) => item.producto._id === producto._id);
     if (itemExistente) {
       itemExistente.cantidad += 1;
@@ -50,14 +84,14 @@
   }
 
   // Confirmar pedido
-  async function confirmarPedido() {
+  async function confirmarPedido(): Promise<void> {
     if (carrito.length === 0) {
       error = 'El carrito está vacío';
       return;
     }
 
     const numeroMesaInput = prompt('Ingrese el número de la mesa (ej. 1, 2, 3):');
-    if (!numeroMesaInput || isNaN(numeroMesaInput)) {
+    if (!numeroMesaInput || isNaN(Number(numeroMesaInput))) {
       error = 'Número de mesa inválido';
       return;
     }
@@ -70,13 +104,13 @@
         throw new Error('Error al buscar la mesa');
       }
 
-      const mesas = await responseMesa.json();
-      if (mesas.length === 0) {
+      const mesasData: any[] = await responseMesa.json();
+      if (mesasData.length === 0) {
         error = `Mesa ${numeroMesa} no encontrada`;
         return;
       }
 
-      const mesa = mesas[0];
+      const mesa = mesasData[0];
       if (mesa.estado !== 'Libre') {
         error = `La mesa ${numeroMesa} ya está ${mesa.estado.toLowerCase()}`;
         return;
@@ -95,10 +129,10 @@
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}` // 🔥 Token correcto
+          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
-          mesaId: mesa._id, // 🔥 Corregido: el backend espera "mesaId"
+          mesaId: mesa._id,
           productos: carrito.map(item => ({
             productoId: item.producto._id,
             cantidad: item.cantidad
@@ -129,14 +163,14 @@
       error = null;
       console.log('✅ Pedido creado correctamente:', data);
 
-    } catch (err) {
+    } catch (err: any) {
       error = err.message;
       console.error('Error al crear pedido:', err);
     }
   }
 
   // Cerrar factura
-  function cerrarFactura() {
+  function cerrarFactura(): void {
     mostrarFactura = false;
   }
 </script>
@@ -174,15 +208,15 @@
   {#if mostrarFactura}
     <div class="factura-modal" transition:fade>
       <div class="factura-content">
-        <h2>Factura #{datosFactura.numero}</h2>
-        <p>Fecha: {datosFactura.fecha}</p>
-        <p>Cliente: {datosFactura.cliente}</p>
+        <h2>Factura #{datosFactura?.numero}</h2>
+        <p>Fecha: {datosFactura?.fecha}</p>
+        <p>Cliente: {datosFactura?.cliente}</p>
         <ul>
-          {#each datosFactura.productos as item}
+          {#each datosFactura?.productos || [] as item}
             <li>{item.nombre} x {item.cantidad} = ${(item.cantidad * item.precio).toFixed(2)}</li>
           {/each}
         </ul>
-        <p><strong>Total: ${datosFactura.total}</strong></p>
+        <p><strong>Total: ${datosFactura?.total}</strong></p>
         <button class="cerrar-btn" on:click={cerrarFactura}>Cerrar</button>
       </div>
     </div>

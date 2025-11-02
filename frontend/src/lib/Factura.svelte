@@ -1,5 +1,19 @@
-<script>
-  export let factura = {
+<script lang="ts">
+  interface ProductoFactura {
+    nombre: string;
+    cantidad: number;
+    precio: number;
+  }
+
+  interface FacturaData {
+    numero: string;
+    fecha: string;
+    cliente: string;
+    productos: ProductoFactura[];
+    total: number;
+  }
+
+  export let factura: FacturaData = {
     numero: 'F-001',
     fecha: new Date().toLocaleDateString(),
     cliente: 'Consumidor Final',
@@ -11,11 +25,11 @@
     total: 9500
   };
 
-  function imprimir() {
+  function imprimir(): void {
     window.print();
   }
 
-  function descargarPDF() {
+  function descargarPDF(): void {
     window.print(); // Para demo, usa print. Para PDF real, usar librería como jsPDF.
   }
 </script>

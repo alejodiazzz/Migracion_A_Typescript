@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   import { onMount } from 'svelte';
   import Login from './lib/Login.svelte';
   import Mesas from './lib/Mesas.svelte';

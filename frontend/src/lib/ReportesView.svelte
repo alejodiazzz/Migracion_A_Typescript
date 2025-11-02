@@ -1,10 +1,16 @@
-<script>
+<script lang="ts">
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
 
-  let reportData = [];
-  let error = null;
-  let isLoading = false;
+  interface ReportData {
+    _id: string;
+    totalVentas: number;
+    numeroPedidos: number;
+  }
+
+  let reportData: ReportData[] = [];
+  let error: string | null = null;
+  let isLoading: boolean = false;
 
   onMount(async () => {
     isLoading = true;
@@ -21,13 +27,13 @@
       });
 
       if (!res.ok) {
-        const errorData = await res.json();
+        const errorData: { message: string } = await res.json();
         throw new Error(errorData.message || 'Error al cargar el reporte');
       }
 
-      const data = await res.json();
+      const data: { data: ReportData[] } = await res.json();
       reportData = data.data;
-    } catch (err) {
+    } catch (err: any) {
       error = err.message;
       console.error('Error al cargar reportes:', err);
     } finally {

@@ -1,14 +1,19 @@
-<script>
+<script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { fade } from 'svelte/transition';
 
   const dispatch = createEventDispatcher();
   let email = '';
   let password = '';
-  let error = null;
-  let isLoading = false;
+  let error: string | null = null;
+  let isLoading: boolean = false;
 
-  async function handleLogin() {
+  interface UserPayload {
+    id: string;
+    rol: string;
+  }
+
+  async function handleLogin(): Promise<void> {
     if (!email || !password) {
       error = 'Por favor, completa todos los campos';
       return;
@@ -21,19 +26,19 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, contrasena: password })
       });
-      const data = await response.json();
+      const data: { token: string; message?: string } = await response.json();
       if (!response.ok) throw new Error(data.message || 'Error al iniciar sesión');
       localStorage.setItem('token', data.token);
-      const payload = JSON.parse(atob(data.token.split('.')[1]));
+      const payload: { usuario: UserPayload } = JSON.parse(atob(data.token.split('.')[1]));
       dispatch('loginSuccess', { user: payload.usuario });
-    } catch (err) {
+    } catch (err: any) {
       error = err.message;
     } finally {
       isLoading = false;
     }
   }
 
-  function handleGuest() {
+  function handleGuest(): void {
     dispatch('loginSuccess', { user: { role: 'guest' } });
   }
 </script>
